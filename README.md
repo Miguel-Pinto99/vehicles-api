@@ -1,14 +1,11 @@
 # Vehicles-API
 
-REST API (Django REST Framework) for owners, their vehicles (`/Owners/`, `/Vehicles/`) and vehicle specifications (`/Specifications/`), taken from the [RDW open data](https://opendata.rdw.nl/). API docs at `/swagger-ui/`; no authentication.
+REST API (Django REST Framework) for owners, their vehicles (`/Owners/`, `/Vehicles/`) and vehicle specifications (`/Specifications/`), taken from the [RDW open data](https://opendata.rdw.nl/). The API docs are at `/swagger-ui/`, and there is no authentication.
+
+It runs on Python 3.12 and Django 5.2. The project started from [Cookiecutter Django](https://github.com/cookiecutter/cookiecutter-django/), uses [uv](https://docs.astral.sh/uv/) for packages and [Ruff](https://github.com/astral-sh/ruff) for linting.
 
 [![CI](https://github.com/dr-pintas/vehicles-api/actions/workflows/ci.yml/badge.svg)](https://github.com/dr-pintas/vehicles-api/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/dr-pintas/vehicles-api/actions/workflows/codeql.yml/badge.svg)](https://github.com/dr-pintas/vehicles-api/actions/workflows/codeql.yml)
-![Python 3.12](https://img.shields.io/badge/Python-3.12-blue?style=flat&logo=python&logoColor=white)
-![Django 5.2](https://img.shields.io/badge/Django-5.2-092E20?style=flat&logo=django)
-[![uv](https://img.shields.io/badge/packages-uv-DE5FE9?style=flat&logo=uv&logoColor=white)](https://docs.astral.sh/uv/)
-[![Built with Cookiecutter Django](https://img.shields.io/badge/built%20with-Cookiecutter%20Django-ff69b4.svg?logo=cookiecutter)](https://github.com/cookiecutter/cookiecutter-django/)
-[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 
 ## Features
 
@@ -41,9 +38,9 @@ The API is at `http://localhost:8000` and the API docs at `http://localhost:8000
 
 ### Setting Up Your Users
 
-- To create a **normal user account**, just go to Sign Up and fill out the form. Once you submit it, you'll see a "Verify Your E-mail Address" page. Open Mailpit at `http://127.0.0.1:8025` to read the verification message, and open the link in it. Now the user's email should be verified and ready to go.
+- To create a normal user account, go to Sign Up and fill in the form. After you submit it, you'll see a "Verify Your E-mail Address" page. Open Mailpit at `http://127.0.0.1:8025` to read the verification message, and open the link in it. The user's email is then verified.
 
-- To create a **superuser account**, use this command:
+- To create a superuser account, use this command:
 
       $ python manage.py createsuperuser
 
@@ -83,7 +80,7 @@ To run another celery worker:
 celery -A config.celery_app worker -l info
 ```
 
-Please note: For Celery's import magic to work, it is important _where_ the celery commands are run. If you are in the same folder with _manage.py_, you should be right.
+Celery finds the code only if you run these commands from the right place: the folder that contains _manage.py_.
 
 To run [periodic tasks](https://docs.celeryq.dev/en/stable/userguide/periodic-tasks.html), you'll need to start the celery beat scheduler service. You can start it as a standalone process:
 
@@ -93,20 +90,18 @@ celery -A config.celery_app beat
 
 ### Email Server
 
-In development, it is often nice to be able to see emails that are being sent from your application. For that reason local SMTP server [Mailpit](https://github.com/axllent/mailpit) with a web interface is available as docker container.
+To see the e-mails the application sends during development, there is a Docker container with [Mailpit](https://github.com/axllent/mailpit), a local SMTP server with a web interface.
 
 It starts with the other containers; read the sent messages at `http://127.0.0.1:8025`.
 
 ### Sentry
 
-Sentry is an error logging aggregator service. You can sign up for a free account at <https://sentry.io/signup/> or download and host it yourself.
-The system is set up with reasonable defaults, including 404 logging and integration with the WSGI application.
+Sentry collects error logs. You can sign up for a free account at <https://sentry.io/signup/> or download and host it yourself.
+The defaults include 404 logging and integration with the WSGI application.
 
 Set `SENTRY_DSN` in production to enable it; leave it empty to turn it off.
 
 ## Deployment
-
-The following details how to deploy this application.
 
 ### Docker
 
