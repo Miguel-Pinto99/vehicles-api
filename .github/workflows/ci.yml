@@ -1,77 +1,91 @@
 name: CI
 
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  pre-commit:
+  lint:
+    runs-on: ubuntu-latest
+    env:
+      # Only needed so the mypy Django plugin can load the settings.
+      DATABASE_URL: sqlite:///mypy.db
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+          cache: pip
+          cache-dependency-path: requirements/*.txt
+      - run: pip install -r requirements/local.txt
+      - run: pre-commit run --all-files --show-diff-on-failure
+      - run: mypy vehicles_api config
+
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: vehicles_api
+          # Throwaway database of this job: no password to manage.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s
+          --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:6
+        ports:
+          - 6379:6379
+    env:
+      DATABASE_URL: postgres://postgres@localhost:5432/vehicles_api
+      REDIS_URL: redis://localhost:6379/0
+      USE_DOCKER: "no"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+          cache: pip
+          cache-dependency-path: requirements/*.txt
+      - run: pip install -r requirements/local.txt
+      - run: python manage.py check
+      - run: python manage.py makemigrations --check --dry-run
+      - run: python manage.py migrate
+      - run: coverage run -m pytest
+      - run: coverage report
+
+  docker:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout Code Repository
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version-file: '.python-version'
-
-      - name: Run pre-commit
-        uses: pre-commit/action@v3.0.1
-
-
-# Enable Buildkit and let compose use it to speed up image building
-# env:
-#   DOCKER_BUILDKIT: 1
-#   COMPOSE_DOCKER_CLI_BUILD: 1
-
-# on:
-#   pull_request:
-#     branches: ['master', 'main']
-#     paths-ignore: ['docs/**']
-
-#   push:
-#     branches: ['master', 'main']
-#     paths-ignore: ['docs/**']
-
-# concurrency:
-#   group: ${{ github.head_ref || github.run_id }}
-#   cancel-in-progress: true
-
-# jobs:
-#   linter:
-#     runs-on: ubuntu-latest
-#     steps:
-#       - name: Checkout Code Repository
-#         uses: actions/checkout@v4
-
-#       - name: Set up Python
-#         uses: actions/setup-python@v5
-#         with:
-#           python-version-file: '.python-version'
-#       - name: Run pre-commit
-#         uses: pre-commit/action@v3.0.1
-
-  # With no caching at all the entire ci process takes 3m to complete!
-  # pytest:
-  #   runs-on: ubuntu-latest
-
-  #   steps:
-  #     - name: Checkout Code Repository
-  #       uses: actions/checkout@v4
-
-  #     - name: Build the Stack
-  #       run: docker compose -f docker-compose.local.yml build django
-
-  #     - name: Build the docs
-  #       run: docker compose -f docker-compose.docs.yml build docs
-
-  #     - name: Check DB Migrations
-  #       run: docker compose -f docker-compose.local.yml run --rm django python manage.py makemigrations --check
-
-  #     - name: Run DB Migrations
-  #       run: docker compose -f docker-compose.local.yml run --rm django python manage.py migrate
-
-  #     - name: Run Django Tests
-  #       run: docker compose -f docker-compose.local.yml run django pytest
-
-  #     - name: Tear down the Stack
-  #       run: docker compose -f docker-compose.local.yml down
+      - uses: actions/checkout@v7
+      - name: Create production env files from the examples
+        run: |
+          for name in django postgres; do
+            cp ".envs/.production/.$name.example" ".envs/.production/.$name"
+          done
+      - name: Validate and build the production stack
+        run: |
+          docker compose -f docker-compose.production.yml config --quiet
+          docker compose -f docker-compose.production.yml build django
+      - name: Start the local stack and call the API
+        run: |
+          docker compose -f docker-compose.local.yml up --build --detach django
+          curl --fail --retry 30 --retry-delay 2 --retry-all-errors \
+            --output /dev/null http://localhost:8000/swagger-ui/
+          curl --fail --data "name=Test&age=30" http://localhost:8000/Owners/
+          curl --fail http://localhost:8000/Vehicles/
+      - name: Build the documentation
+        run: docker compose -f docker-compose.docs.yml run --rm docs make html
+      - if: failure()
+        run: docker compose -f docker-compose.local.yml logs
