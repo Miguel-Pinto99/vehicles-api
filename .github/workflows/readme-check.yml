@@ -1,0 +1,165 @@
+name: README check (temporary)
+
+on:
+  push:
+    branches: [docs-clarity]
+
+permissions:
+  contents: read
+
+jobs:
+  local:
+    runs-on: ubuntu-latest
+    env:
+      DC: docker compose -f docker-compose.local.yml
+    steps:
+      - name: Start the local stack (README command)
+        run: |
+          git clone https://github.com/Miguel-Pinto99/vehicles-api.git
+          cd vehicles-api
+          nohup docker compose -f docker-compose.local.yml up --build > ../up.log 2>&1 &
+          curl -sSf --retry 200 --retry-delay 3 --retry-all-errors -o /dev/null http://localhost:8000/swagger-ui/
+      - name: URLs, create and read
+        run: |
+          set +e
+          cd vehicles-api
+          check() { name=$1; shift; if out=$("$@" 2>&1); then echo "PASS $name: ${out:0:400}"; else echo "FAIL $name ($?): ${out:0:400}"; fi; }
+          B=http://localhost:8000
+          check swagger curl -sSf -o /dev/null -w '%{http_code}' $B/swagger-ui/
+          check schema curl -sSf -o /dev/null -w '%{http_code}' $B/schema/
+          check home curl -sSf -o /dev/null -w '%{http_code}' $B/
+          check about curl -sSf -o /dev/null -w '%{http_code}' $B/about/
+          check create-owner curl -sSf -d 'name=Stranger&age=30' $B/Owners/
+          check read-owner curl -sSf $B/Owners/1/
+          check create-vehicle curl -sSf -d 'plate=GK-123-B&owner=1&type=CAR' $B/Vehicles/
+          check read-vehicle curl -sSf $B/Vehicles/GK-123-B/
+          check specifications curl -sSf $B/Specifications/
+          check mailpit curl -sSf -o /dev/null -w '%{http_code}' http://127.0.0.1:8025
+          exit 0
+      - name: Sign up and verify the e-mail
+        continue-on-error: true
+        run: |
+          cat > signup.py <<'PY'
+          import re, time, requests
+          B = "http://localhost:8000"
+          s = requests.Session()
+          print("sign up link on home:", "/accounts/signup/" in s.get(B + "/").text)
+          page = s.get(B + "/accounts/signup/").text
+          token = s.cookies["csrftoken"]
+          print("fields:", re.findall(r'<input[^>]*name="([^"]+)"', page))
+          pw = "Fake-Passphrase-2931"
+          r = s.post(B + "/accounts/signup/", data={"csrfmiddlewaretoken": token, "email": "stranger@example.com",
+                     "username": "stranger", "password1": pw, "password2": pw}, headers={"Referer": B})
+          print(r.status_code, r.url, "Verify Your" in r.text, re.findall(r"<h1[^>]*>(.*?)</h1>", r.text, re.S))
+          time.sleep(3)
+          m = requests.get("http://127.0.0.1:8025/api/v1/messages").json()["messages"]
+          print("mailpit messages:", len(m))
+          body = requests.get("http://127.0.0.1:8025/api/v1/message/" + m[0]["ID"]).json()["Text"]
+          link = re.search(r"http\S+confirm-email\S+", body).group(0)
+          print("link:", link)
+          r = s.get(link)
+          print(r.status_code, r.url)
+          PY
+          python3 -m pip install -q requests pexpect || true
+          python3 signup.py
+          echo "--- console (django log) mentions of the e-mail:"
+          grep -ci 'confirm-email' up.log || true
+      - name: createsuperuser (with a terminal, as a person would)
+        continue-on-error: true
+        run: |
+          cat > su.py <<'PY'
+          import pexpect, sys
+          c = pexpect.spawn("docker compose -f docker-compose.local.yml run --rm django python manage.py createsuperuser", cwd="vehicles-api", encoding="utf-8", timeout=120)
+          c.logfile = sys.stdout
+          answers = ["boss", "boss@example.com", "Fake-Passphrase-2931", "Fake-Passphrase-2931", "y"]
+          while True:
+              i = c.expect([r"Username.*: ", r"Email.*: ", r"Password \(again\): ", r"Password: ", r"\[y/N\]", pexpect.EOF])
+              if i == 5:
+                  break
+              c.sendline(answers[[0, 1, 3, 2, 4][i]])
+          c.close()
+          sys.exit(c.exitstatus)
+          PY
+          python3 su.py
+      - name: Every README command with the prefix
+        if: always()
+        run: |
+          cd vehicles-api
+          set +e
+          for c in "mypy vehicles_api" "coverage run -m pytest" "coverage html" "open htmlcov/index.html" "pytest"; do
+            echo "=== $c"; $DC run --rm django $c; echo "=== exit $?: $c"
+          done
+          ls htmlcov | head -3
+          for c in "celery -A config.celery_app worker -l info" "celery -A config.celery_app beat"; do
+            echo "=== $c"; timeout 45 $DC run --rm django $c; echo "=== exit $? (124 means it kept running): $c"
+          done
+          exit 0
+      - name: Logs
+        if: always()
+        run: cat up.log
+
+  production:
+    runs-on: ubuntu-latest
+    env:
+      DC: docker compose -f docker-compose.production.yml
+    steps:
+      - name: Copy the .example files (README) and fill in fake values
+        run: |
+          git clone https://github.com/Miguel-Pinto99/vehicles-api.git
+          cd vehicles-api
+          for name in django postgres; do cp ".envs/.production/.$name.example" ".envs/.production/.$name"; done
+          sed -i 's/change-me/fake-value-not-a-secret-0123456789abcdefghijklmnopqrstuvwxyz/g' .envs/.production/.django
+          sed -i 's/change-me/fakeuser/g' .envs/.production/.postgres
+      - name: Build and start the production stack
+        run: |
+          cd vehicles-api
+          $DC up --build --detach
+          sleep 90
+          $DC ps -a
+      - name: Check before migrating
+        run: |
+          set +e
+          cd vehicles-api
+          C="curl -sk --resolve example.com:443:127.0.0.1 --resolve example.com:80:127.0.0.1 --resolve example.com:5555:127.0.0.1"
+          for p in swagger-ui/ Owners/ ; do echo "== $p"; $C -o /dev/null -w ' HTTP %{http_code}\n' https://example.com/$p; done
+          $C -o /dev/null -w 'http redirect %{http_code} %{redirect_url}\n' http://example.com/
+          $C -o /dev/null -w 'flower %{http_code}\n' https://example.com:5555/
+          $DC logs django | tail -30
+          exit 0
+      - name: Migrate (not in README) and check again
+        run: |
+          set +e
+          cd vehicles-api
+          $DC run --rm django python manage.py migrate
+          C="curl -sk --resolve example.com:443:127.0.0.1"
+          $C -w ' HTTP %{http_code}\n' -d 'name=Prod&age=40' https://example.com/Owners/
+          $C -w ' HTTP %{http_code}\n' https://example.com/Owners/1/
+          $C -w ' HTTP %{http_code}\n' -d 'plate=GK-123-B&owner=1&type=CAR' https://example.com/Vehicles/
+          $C -w ' HTTP %{http_code}\n' https://example.com/Specifications/
+          $C -o /dev/null -w 'swagger %{http_code}\n' https://example.com/swagger-ui/
+          css=$($C https://example.com/accounts/login/ | grep -o '/static/css/project[^"]*' | head -1)
+          $C -o /dev/null -w "static $css %{http_code}\n" https://example.com$css
+          $C -o /dev/null -w 'admin %{http_code}\n' https://example.com/fake-value-not-a-secret-0123456789abcdefghijklmnopqrstuvwxyz-admin/login/
+          echo | openssl s_client -connect 127.0.0.1:443 -servername example.com 2>/dev/null | openssl x509 -noout -subject -issuer
+          exit 0
+      - name: Sign up in production (needs Mailgun)
+        if: always()
+        run: |
+          cat > signup.py <<'PY'
+          import requests, urllib3
+          urllib3.disable_warnings()
+          s = requests.Session(); s.verify = False
+          B = "https://localhost"
+          h = {"Host": "example.com", "Referer": "https://example.com/accounts/signup/"}
+          r = s.get(B + "/accounts/signup/", headers=h)
+          tok = r.cookies.get("__Secure-csrftoken")
+          pw = "Fake-Passphrase-2931"
+          r = s.post(B + "/accounts/signup/", headers={**h, "Cookie": "__Secure-csrftoken=" + str(tok)},
+                     data={"csrfmiddlewaretoken": tok, "email": "p@example.com", "username": "puser", "password1": pw, "password2": pw}, allow_redirects=False)
+          print("signup", r.status_code, r.headers.get("location"))
+          PY
+          python3 -m pip install -q requests || true
+          python3 signup.py
+      - name: Logs
+        if: always()
+        run: cd vehicles-api && $DC logs
