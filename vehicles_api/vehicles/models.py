@@ -20,13 +20,16 @@ class Vehicle(models.Model):
     plate = models.CharField(
         max_length=10,
         unique=True,
-        default='',
+        default="",
         help_text=_("The plate of the vehicle"),
         primary_key=True,
     )
-    owner = models.ForeignKey(  # Change to ForeignKey
+    owner = models.ForeignKey(
         Owner,
         on_delete=models.CASCADE,
         related_name="vehicles",
         help_text=_("The owner of the vehicle"),
     )
+
+    def __str__(self) -> str:
+        return self.plate

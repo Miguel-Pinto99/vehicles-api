@@ -20,5 +20,7 @@ django-allauth[mfa]==65.4.1  # https://github.com/pennersr/django-allauth
 django-crispy-forms==2.3  # https://github.com/django-crispy-forms/django-crispy-forms
 crispy-bootstrap5==2024.10  # https://github.com/django-crispy-forms/crispy-bootstrap5
 django-redis==5.4.0  # https://github.com/jazzband/django-redis
+# allauth 65.4.1 breaks with fido2 2.x, which removed webauthn_json_mapping.
+fido2==1.2.0  # https://github.com/Yubico/python-fido2
 djangorestframework==3.15.0  # https://github.com/encode/django-rest-framework
 drf-spectacular==0.26.3  # https://github.com/tfranzel/drf-spectacular
