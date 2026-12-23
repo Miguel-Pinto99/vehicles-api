@@ -2,8 +2,8 @@
 
 REST API (Django REST Framework) for owners, their vehicles (`/Owners/`, `/Vehicles/`) and vehicle specifications (`/Specifications/`), taken from the [RDW open data](https://opendata.rdw.nl/). API docs at `/swagger-ui/`; no authentication.
 
-[![CI](https://github.com/Miguel-Pinto99/vehicles-api/actions/workflows/ci.yml/badge.svg)](https://github.com/Miguel-Pinto99/vehicles-api/actions/workflows/ci.yml)
-[![CodeQL](https://github.com/Miguel-Pinto99/vehicles-api/actions/workflows/codeql.yml/badge.svg)](https://github.com/Miguel-Pinto99/vehicles-api/actions/workflows/codeql.yml)
+[![CI](https://github.com/dr-pintas/vehicles-api/actions/workflows/ci.yml/badge.svg)](https://github.com/dr-pintas/vehicles-api/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/dr-pintas/vehicles-api/actions/workflows/codeql.yml/badge.svg)](https://github.com/dr-pintas/vehicles-api/actions/workflows/codeql.yml)
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-blue?style=flat&logo=python&logoColor=white)
 ![Django 5.2](https://img.shields.io/badge/Django-5.2-092E20?style=flat&logo=django)
 [![uv](https://img.shields.io/badge/packages-uv-DE5FE9?style=flat&logo=uv&logoColor=white)](https://docs.astral.sh/uv/)
@@ -33,7 +33,7 @@ Settings are in `config/settings/` and are read from environment variables: `.en
 
 You need Git and Docker with Docker Compose.
 
-    git clone https://github.com/Miguel-Pinto99/vehicles-api.git
+    git clone https://github.com/dr-pintas/vehicles-api.git
     cd vehicles-api
     docker compose -f docker-compose.local.yml up --build
 
@@ -131,7 +131,7 @@ See detailed [cookiecutter-django Docker documentation](https://cookiecutter-dja
 | --- | --- | --- |
 | lint, test, audit | pull requests, `main` | pre-commit, mypy, pytest with coverage, `pip-audit` |
 | docker | pull requests, `main` | starts the local and production stacks, builds the docs |
-| publish | `main` and `v*` tags, after the jobs above | pushes `ghcr.io/miguel-pinto99/vehicles-api` |
+| publish | `main` and `v*` tags, after the jobs above | pushes `ghcr.io/dr-pintas/vehicles-api` |
 | release | `v*` tags | creates a GitHub release with generated notes |
 
 CodeQL also runs on pull requests, `main` and weekly.

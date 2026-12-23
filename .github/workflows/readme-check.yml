@@ -15,7 +15,7 @@ jobs:
     steps:
       - name: Start the local stack (README command)
         run: |
-          git clone https://github.com/Miguel-Pinto99/vehicles-api.git
+          git clone https://github.com/dr-pintas/vehicles-api.git
           cd vehicles-api
           git checkout docs-clarity
           nohup docker compose -f docker-compose.local.yml up --build > ../up.log 2>&1 &
@@ -112,7 +112,7 @@ jobs:
     steps:
       - name: README steps 1 to 3, with fake values
         run: |
-          git clone https://github.com/Miguel-Pinto99/vehicles-api.git
+          git clone https://github.com/dr-pintas/vehicles-api.git
           cd vehicles-api
           git checkout docs-clarity
           for name in django postgres; do cp ".envs/.production/.$name.example" ".envs/.production/.$name"; done
