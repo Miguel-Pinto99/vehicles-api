@@ -2,6 +2,7 @@
 
 REST API (Django REST Framework) for owners, their vehicles (`/Owners/`, `/Vehicles/`) and vehicle specifications (`/Specifications/`), taken from the [RDW open data](https://opendata.rdw.nl/). API docs at `/swagger-ui/`; no authentication.
 
+[![CI](https://github.com/Miguel-Pinto99/vehicles-api/actions/workflows/ci.yml/badge.svg)](https://github.com/Miguel-Pinto99/vehicles-api/actions/workflows/ci.yml)
 [![Built with Cookiecutter Django](https://img.shields.io/badge/built%20with-Cookiecutter%20Django-ff69b4.svg?logo=cookiecutter)](https://github.com/cookiecutter/cookiecutter-django/)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 
