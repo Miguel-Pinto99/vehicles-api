@@ -17,6 +17,7 @@ jobs:
         run: |
           git clone https://github.com/Miguel-Pinto99/vehicles-api.git
           cd vehicles-api
+          git checkout docs-clarity
           nohup docker compose -f docker-compose.local.yml up --build > ../up.log 2>&1 &
           curl -sSf --retry 200 --retry-delay 3 --retry-all-errors -o /dev/null http://localhost:8000/swagger-ui/
       - name: URLs, create and read
@@ -86,7 +87,7 @@ jobs:
         run: |
           cd vehicles-api
           set +e
-          for c in "mypy vehicles_api" "coverage run -m pytest" "coverage html" "open htmlcov/index.html" "pytest"; do
+          for c in "ruff check ." "ruff format --check ." "mypy vehicles_api" "coverage run -m pytest" "coverage html" "pytest"; do
             echo "=== $c"; $DC run --rm django $c; echo "=== exit $?: $c"
           done
           ls htmlcov | head -3
@@ -94,6 +95,12 @@ jobs:
             echo "=== $c"; timeout 45 $DC run --rm django $c; echo "=== exit $? (124 means it kept running): $c"
           done
           exit 0
+      - name: All containers still running
+        run: |
+          cd vehicles-api
+          $DC ps -a
+          $DC exec -T celeryworker /entrypoint celery -A config.celery_app inspect ping
+          curl -sS -o /dev/null -w 'flower %{http_code}\n' -u debug:debug http://localhost:5555/
       - name: Logs
         if: always()
         run: cat up.log
@@ -103,63 +110,31 @@ jobs:
     env:
       DC: docker compose -f docker-compose.production.yml
     steps:
-      - name: Copy the .example files (README) and fill in fake values
+      - name: README steps 1 to 3, with fake values
         run: |
           git clone https://github.com/Miguel-Pinto99/vehicles-api.git
           cd vehicles-api
+          git checkout docs-clarity
           for name in django postgres; do cp ".envs/.production/.$name.example" ".envs/.production/.$name"; done
           sed -i 's/change-me/fake-value-not-a-secret-0123456789abcdefghijklmnopqrstuvwxyz/g' .envs/.production/.django
           sed -i 's/change-me/fakeuser/g' .envs/.production/.postgres
-      - name: Build and start the production stack
+          docker compose -f docker-compose.production.yml build
+          docker compose -f docker-compose.production.yml run --rm django python manage.py migrate
+          docker compose -f docker-compose.production.yml up -d
+          DJANGO_SUPERUSER_PASSWORD=Fake-Passphrase-2931 $DC run --rm -e DJANGO_SUPERUSER_PASSWORD django python manage.py createsuperuser --noinput --username boss --email boss@example.com
+      - name: Check through Traefik
         run: |
+          sleep 60
           cd vehicles-api
-          $DC up --build --detach
-          sleep 90
           $DC ps -a
-      - name: Check before migrating
-        run: |
-          set +e
-          cd vehicles-api
-          C="curl -sk --resolve example.com:443:127.0.0.1 --resolve example.com:80:127.0.0.1 --resolve example.com:5555:127.0.0.1"
-          for p in swagger-ui/ Owners/ ; do echo "== $p"; $C -o /dev/null -w ' HTTP %{http_code}\n' https://example.com/$p; done
-          $C -o /dev/null -w 'http redirect %{http_code} %{redirect_url}\n' http://example.com/
-          $C -o /dev/null -w 'flower %{http_code}\n' https://example.com:5555/
-          $DC logs django | tail -30
-          exit 0
-      - name: Migrate (not in README) and check again
-        run: |
-          set +e
-          cd vehicles-api
-          $DC run --rm django python manage.py migrate
-          C="curl -sk --resolve example.com:443:127.0.0.1"
+          C="curl -sSk --fail-with-body --resolve example.com:443:127.0.0.1 --resolve example.com:5555:127.0.0.1"
           $C -w ' HTTP %{http_code}\n' -d 'name=Prod&age=40' https://example.com/Owners/
           $C -w ' HTTP %{http_code}\n' https://example.com/Owners/1/
           $C -w ' HTTP %{http_code}\n' -d 'plate=GK-123-B&owner=1&type=CAR' https://example.com/Vehicles/
-          $C -w ' HTTP %{http_code}\n' https://example.com/Specifications/
           $C -o /dev/null -w 'swagger %{http_code}\n' https://example.com/swagger-ui/
-          css=$($C https://example.com/accounts/login/ | grep -o '/static/css/project[^"]*' | head -1)
-          $C -o /dev/null -w "static $css %{http_code}\n" https://example.com$css
           $C -o /dev/null -w 'admin %{http_code}\n' https://example.com/fake-value-not-a-secret-0123456789abcdefghijklmnopqrstuvwxyz-admin/login/
-          echo | openssl s_client -connect 127.0.0.1:443 -servername example.com 2>/dev/null | openssl x509 -noout -subject -issuer
-          exit 0
-      - name: Sign up in production (needs Mailgun)
-        if: always()
-        run: |
-          cat > signup.py <<'PY'
-          import requests, urllib3
-          urllib3.disable_warnings()
-          s = requests.Session(); s.verify = False
-          B = "https://localhost"
-          h = {"Host": "example.com", "Referer": "https://example.com/accounts/signup/"}
-          r = s.get(B + "/accounts/signup/", headers=h)
-          tok = r.cookies.get("__Secure-csrftoken")
-          pw = "Fake-Passphrase-2931"
-          r = s.post(B + "/accounts/signup/", headers={**h, "Cookie": "__Secure-csrftoken=" + str(tok)},
-                     data={"csrfmiddlewaretoken": tok, "email": "p@example.com", "username": "puser", "password1": pw, "password2": pw}, allow_redirects=False)
-          print("signup", r.status_code, r.headers.get("location"))
-          PY
-          python3 -m pip install -q requests || true
-          python3 signup.py
+          $C -o /dev/null -w 'flower %{http_code}\n' -u fake-value-not-a-secret-0123456789abcdefghijklmnopqrstuvwxyz:fake-value-not-a-secret-0123456789abcdefghijklmnopqrstuvwxyz https://example.com:5555/ || true
+          test -z "$($DC ps --status exited --quiet django celeryworker celerybeat flower)"
       - name: Logs
         if: always()
         run: cd vehicles-api && $DC logs
