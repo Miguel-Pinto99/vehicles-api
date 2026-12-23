@@ -274,3 +274,7 @@ vehicles_api/media/
 .pytest_cache/
 .ipython/
 .env
+
+# Production secrets: copy the .example files and fill them in
+.envs/.production/.django
+.envs/.production/.postgres

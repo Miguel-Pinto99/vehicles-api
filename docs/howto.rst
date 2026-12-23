@@ -4,16 +4,16 @@ How To - Project Documentation
 Get Started
 ----------------------------------------------------------------------
 
-Documentation can be written as rst files in `vehicles_api/docs`.
+Documentation can be written as rst files in `docs/`.
 
 
 To build and serve docs, use the commands::
 
-    docker compose -f docker-compose.local.yml up docs
+    docker compose -f docker-compose.docs.yml up docs
 
 
 
-Changes to files in `docs/_source` will be picked up and reloaded automatically.
+Changes to files in `docs/` will be picked up and reloaded automatically.
 
 `Sphinx <https://www.sphinx-doc.org/>`_ is the tool used to build documentation.
 
@@ -35,4 +35,4 @@ To compile all docstrings automatically into documentation source files, use the
 This can be done in the docker container:
     ::
 
-        docker run --rm docs make apidocs
+        docker compose -f docker-compose.docs.yml run --rm docs make apidocs
