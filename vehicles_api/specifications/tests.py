@@ -17,13 +17,13 @@ def test_specifications_are_listed_and_read_by_plate():
     Specification.objects.create(vehicle=vehicle, brand="TESTBRAND")
     client = APIClient()
 
-    listed = client.get(reverse("Specifications-list-create"))
+    listed = client.get(reverse("specification-list"))
     assert [item["vehicle"] for item in listed.data] == ["TEST01"]
 
-    detail = client.get(reverse("Specifications-detail", args=["TEST01"]))
+    detail = client.get(reverse("specification-detail", args=["TEST01"]))
     assert detail.data["brand"] == "TESTBRAND"
 
-    missing = client.get(reverse("Specifications-detail", args=["NONE"]))
+    missing = client.get(reverse("specification-detail", args=["NONE"]))
     assert missing.status_code == HTTPStatus.NOT_FOUND
 
 

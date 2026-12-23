@@ -1,17 +1,17 @@
 from django.urls import path
 
-from .views import SpecificationsDetailAPIView
-from .views import SpecificationsListAPIView
+from .views import SpecificationDetailAPIView
+from .views import SpecificationListAPIView
 
 urlpatterns = [
     path(
         "Specifications/",
-        SpecificationsListAPIView.as_view(),
-        name="Specifications-list-create",
+        SpecificationListAPIView.as_view(),
+        name="specification-list",
     ),
     path(
         "Specifications/<str:pk>/",
-        SpecificationsDetailAPIView.as_view(),
-        name="Specifications-detail",
+        SpecificationDetailAPIView.as_view(),
+        name="specification-detail",
     ),
 ]

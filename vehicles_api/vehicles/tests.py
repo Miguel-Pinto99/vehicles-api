@@ -43,7 +43,7 @@ def owner():
 
 def create_vehicle(owner, **overrides):
     data = {"plate": PLATE, "type": "CAR", "owner": owner.pk, **overrides}
-    return APIClient().post(reverse("Vehicle-list-create"), data)
+    return APIClient().post(reverse("vehicle-list-create"), data)
 
 
 def test_create_stores_rdw_specifications(rdw, owner):
@@ -85,7 +85,7 @@ def test_create_succeeds_when_rdw_has_no_record(rdw, owner):
 
 
 def test_create_requires_plate(rdw, owner):
-    response = APIClient().post(reverse("Vehicle-list-create"), {"owner": owner.pk})
+    response = APIClient().post(reverse("vehicle-list-create"), {"owner": owner.pk})
 
     assert response.status_code == HTTPStatus.BAD_REQUEST
     assert not Vehicle.objects.exists()
@@ -95,7 +95,7 @@ def test_create_requires_plate(rdw, owner):
 def test_read_update_delete(rdw, owner, body_format):
     create_vehicle(owner)
     client = APIClient()
-    url = reverse("Vehicle-detail", args=[PLATE])
+    url = reverse("vehicle-detail", args=[PLATE])
 
     assert client.get(url).data["plate"] == PLATE
     body = {"type": "TRUCK", "owner": owner.pk}
@@ -110,7 +110,7 @@ def test_update_keeps_specifications_when_rdw_is_unreachable(rdw, owner):
     create_vehicle(owner)
     rdw.side_effect = requests.ConnectionError("offline")
 
-    url = reverse("Vehicle-detail", args=[PLATE])
+    url = reverse("vehicle-detail", args=[PLATE])
     response = APIClient().put(url, {"type": "TRUCK", "owner": owner.pk})
 
     assert response.status_code == HTTPStatus.OK
@@ -120,7 +120,7 @@ def test_update_keeps_specifications_when_rdw_is_unreachable(rdw, owner):
 def test_plate_cannot_be_changed(rdw, owner):
     create_vehicle(owner)
 
-    url = reverse("Vehicle-detail", args=[PLATE])
+    url = reverse("vehicle-detail", args=[PLATE])
     response = APIClient().put(url, {"plate": "OTHER", "owner": owner.pk})
 
     assert response.status_code == HTTPStatus.BAD_REQUEST
