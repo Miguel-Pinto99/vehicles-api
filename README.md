@@ -2,6 +2,15 @@
 
 REST API (Django REST Framework) for owners, their vehicles (`/Owners/`, `/Vehicles/`) and vehicle specifications (`/Specifications/`), taken from the [RDW open data](https://opendata.rdw.nl/). API docs at `/swagger-ui/`; no authentication.
 
+```mermaid
+flowchart LR
+    client["Client"] -->|HTTP JSON| api["Django REST API"]
+    api -->|reads and writes| db[("PostgreSQL")]
+    api -->|plate lookup| rdw["RDW open data"]
+    api -->|cache in production| redis[("Redis")]
+    worker["Celery worker<br/>sample task only"] -->|task queue| redis
+```
+
 [![CI](https://github.com/Miguel-Pinto99/vehicles-api/actions/workflows/ci.yml/badge.svg)](https://github.com/Miguel-Pinto99/vehicles-api/actions/workflows/ci.yml)
 [![Built with Cookiecutter Django](https://img.shields.io/badge/built%20with-Cookiecutter%20Django-ff69b4.svg?logo=cookiecutter)](https://github.com/cookiecutter/cookiecutter-django/)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
@@ -21,8 +30,6 @@ Start with `docker compose -f docker-compose.local.yml up --build` and prefix th
 - To create a **superuser account**, use this command:
 
       $ python manage.py createsuperuser
-
-For convenience, you can keep your normal user logged in on Chrome and your superuser logged in on Firefox (or similar), so that you can see how the site behaves for both kinds of users.
 
 ### Type checks
 
@@ -64,20 +71,11 @@ To run [periodic tasks](https://docs.celeryq.dev/en/stable/userguide/periodic-ta
 celery -A config.celery_app beat
 ```
 
-or you can embed the beat service inside a worker with the `-B` option (not recommended for production use):
-
-```bash
-celery -A config.celery_app worker -B -l info
-```
-
 ### Email Server
 
 In development, it is often nice to be able to see emails that are being sent from your application. For that reason local SMTP server [Mailpit](https://github.com/axllent/mailpit) with a web interface is available as docker container.
 
-Container mailpit will start automatically when you will run all docker containers.
-Please check [cookiecutter-django Docker documentation](https://cookiecutter-django.readthedocs.io/en/latest/2-local-development/developing-locally-docker.html) for more details how to start all containers.
-
-With Mailpit running, to view messages that are sent by your application, open your browser and go to `http://127.0.0.1:8025`
+It starts with the other containers; read the sent messages at `http://127.0.0.1:8025`.
 
 ### Sentry
 
