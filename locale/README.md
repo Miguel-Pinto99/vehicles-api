@@ -1,19 +1,19 @@
 # Translations
 
-Start by configuring the `LANGUAGES` settings in `base.py`, by uncommenting languages you are willing to support. Then, translation strings will be placed in this folder when running:
+Start by configuring the `LANGUAGES` settings in `base.py`, by uncommenting the languages you want to support. Then run this to put the translation strings in this folder:
 
 ```bash
 docker compose -f docker-compose.local.yml run --rm django python manage.py makemessages --all --no-location
 ```
 
-This should generate `django.po` (stands for Portable Object) files under each locale `<locale name>/LC_MESSAGES/django.po`. Each translatable string in the codebase is collected with its `msgid` and need to be translated as `msgstr`, for example:
+This should create a `django.po` file (PO means Portable Object) for each locale, at `<locale name>/LC_MESSAGES/django.po`. Each translatable string in the codebase is collected as a `msgid`, and its translation goes in `msgstr`, for example:
 
 ```po
 msgid "users"
 msgstr "utilisateurs"
 ```
 
-Once all translations are done, they need to be compiled into `.mo` files (stands for Machine Object), which are the actual binary files used by the application:
+When all translations are done, compile them into `.mo` files (MO means Machine Object). These binary files are what the application uses:
 
 ```bash
 docker compose -f docker-compose.local.yml run --rm django python manage.py compilemessages
@@ -23,7 +23,7 @@ Note that the `.po` files are NOT used by the application directly, so if the `.
 
 ## Production
 
-The production image runs `compilemessages` automatically at build time, so as long as your translated source files (PO) are up-to-date, you're good to go.
+The production image runs `compilemessages` automatically at build time, so you only need to keep the translated source files (PO) up to date.
 
 ## Add a new language
 
