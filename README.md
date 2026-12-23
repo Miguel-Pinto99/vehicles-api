@@ -1,6 +1,6 @@
 # Vehicles-API
 
-Behold My Awesome Project!
+REST API (Django REST Framework) for owners, their vehicles (`/Owners/`, `/Vehicles/`) and vehicle specifications (`/Specifications/`), taken from the [RDW open data](https://opendata.rdw.nl/). API docs at `/swagger-ui/`; no authentication.
 
 [![Built with Cookiecutter Django](https://img.shields.io/badge/built%20with-Cookiecutter%20Django-ff69b4.svg?logo=cookiecutter)](https://github.com/cookiecutter/cookiecutter-django/)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
@@ -10,6 +10,8 @@ Behold My Awesome Project!
 Moved to [settings](https://cookiecutter-django.readthedocs.io/en/latest/1-getting-started/settings.html).
 
 ## Basic Commands
+
+Start with `docker compose -f docker-compose.local.yml up --build` and prefix the commands below with `docker compose -f docker-compose.local.yml run --rm django`.
 
 ### Setting Up Your Users
 
@@ -50,7 +52,6 @@ This app comes with Celery.
 To run a celery worker:
 
 ```bash
-cd vehicles_api
 celery -A config.celery_app worker -l info
 ```
 
@@ -59,14 +60,12 @@ Please note: For Celery's import magic to work, it is important _where_ the cele
 To run [periodic tasks](https://docs.celeryq.dev/en/stable/userguide/periodic-tasks.html), you'll need to start the celery beat scheduler service. You can start it as a standalone process:
 
 ```bash
-cd vehicles_api
 celery -A config.celery_app beat
 ```
 
 or you can embed the beat service inside a worker with the `-B` option (not recommended for production use):
 
 ```bash
-cd vehicles_api
 celery -A config.celery_app worker -B -l info
 ```
 
@@ -91,5 +90,7 @@ You must set the DSN url in production.
 The following details how to deploy this application.
 
 ### Docker
+
+Copy each `.envs/.production/*.example` file without the `.example` suffix and fill in your values.
 
 See detailed [cookiecutter-django Docker documentation](https://cookiecutter-django.readthedocs.io/en/latest/3-deployment/deployment-with-docker.html).
