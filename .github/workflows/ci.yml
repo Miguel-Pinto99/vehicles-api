@@ -20,14 +20,13 @@ jobs:
       DATABASE_URL: sqlite:///mypy.db
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
-          python-version-file: .python-version
-          cache: pip
-          cache-dependency-path: requirements/*.txt
-      - run: pip install -r requirements/local.txt
-      - run: pre-commit run --all-files --show-diff-on-failure
-      - run: mypy vehicles_api config
+          version: 0.9.17
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run pre-commit run --all-files --show-diff-on-failure
+      - run: uv run mypy vehicles_api config
 
   test:
     runs-on: ubuntu-latest
@@ -53,17 +52,16 @@ jobs:
       USE_DOCKER: "no"
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
-          python-version-file: .python-version
-          cache: pip
-          cache-dependency-path: requirements/*.txt
-      - run: pip install -r requirements/local.txt
-      - run: python manage.py check
-      - run: python manage.py makemigrations --check --dry-run
-      - run: python manage.py migrate
-      - run: coverage run -m pytest
-      - run: coverage report
+          version: 0.9.17
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run python manage.py check
+      - run: uv run python manage.py makemigrations --check --dry-run
+      - run: uv run python manage.py migrate
+      - run: uv run coverage run -m pytest
+      - run: uv run coverage report
 
   docker:
     runs-on: ubuntu-latest
