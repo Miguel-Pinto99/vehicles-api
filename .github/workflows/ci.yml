@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
 
 permissions:
@@ -10,7 +11,8 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # A newer push must not stop an image publish half way.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   lint:
@@ -62,6 +64,22 @@ jobs:
       - run: uv run python manage.py migrate
       - run: uv run coverage run -m pytest
       - run: uv run coverage report
+      - name: Coverage summary
+        run: uv run coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY"
+
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: 0.9.17
+          enable-cache: true
+      - name: Check the runtime dependencies for known vulnerabilities
+        # CVE-2026-137940 (Pillow ImageMath) has no fixed release, and ImageMath is not used here.
+        run: |
+          uv export --locked --no-dev --no-hashes --output-file requirements-audit.txt
+          uvx pip-audit@2.10.1 --no-deps --disable-pip --ignore-vuln CVE-2026-137940 -r requirements-audit.txt
 
   docker:
     runs-on: ubuntu-latest
@@ -72,18 +90,75 @@ jobs:
           for name in django postgres; do
             cp ".envs/.production/.$name.example" ".envs/.production/.$name"
           done
-      - name: Validate and build the production stack
-        run: |
-          docker compose -f docker-compose.production.yml config --quiet
-          docker compose -f docker-compose.production.yml build django
       - name: Start the local stack and call the API
         run: |
-          docker compose -f docker-compose.local.yml up --build --detach django
+          docker compose -f docker-compose.local.yml up --build --detach
           curl --fail --retry 30 --retry-delay 2 --retry-all-errors \
             --output /dev/null http://localhost:8000/swagger-ui/
           curl --fail --data "name=Test&age=30" http://localhost:8000/Owners/
           curl --fail http://localhost:8000/Vehicles/
+      - name: Check that the Celery worker answers
+        run: |
+          timeout 120 sh -c 'until docker compose -f docker-compose.local.yml exec -T celeryworker \
+            /entrypoint celery -A config.celery_app inspect ping; do sleep 3; done'
+          test -z "$(docker compose -f docker-compose.local.yml ps --status exited --quiet)"
+      - name: Build, migrate and start the production stack
+        # Without Traefik, so that CI never asks Let's Encrypt for a certificate.
+        run: |
+          DC="docker compose -f docker-compose.production.yml"
+          $DC config --quiet
+          $DC build
+          $DC run --rm django python manage.py migrate
+          $DC up --detach django celeryworker celerybeat
+          timeout 120 sh -c "until $DC exec -T celeryworker /entrypoint celery -A config.celery_app inspect ping; do sleep 3; done"
+          timeout 60 sh -c "until $DC exec -T django python -c \"import urllib.request as u; u.urlopen(u.Request('http://localhost:5000/Owners/', headers={'Host': 'example.com', 'X-Forwarded-Proto': 'https'}))\"; do sleep 3; done"
+          test -z "$($DC ps --status exited --quiet django celeryworker celerybeat)"
       - name: Build the documentation
         run: docker compose -f docker-compose.docs.yml run --rm docs make html
       - if: failure()
-        run: docker compose -f docker-compose.local.yml logs
+        run: |
+          docker compose -f docker-compose.local.yml logs
+          docker compose -f docker-compose.production.yml logs
+
+  publish:
+    needs: [lint, test, audit, docker]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/metadata-action@v6
+        id: meta
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=semver,pattern={{version}}
+            type=sha
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: compose/production/django/Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+  release:
+    needs: [publish]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes

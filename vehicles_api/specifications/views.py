@@ -4,10 +4,10 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .models import Specification
-from .serializer import SpecificationSerializer
+from .serializers import SpecificationSerializer
 
 
-class SpecificationsListAPIView(APIView):
+class SpecificationListAPIView(APIView):
     serializer_class = SpecificationSerializer
 
     def get(self, request: Request) -> Response:
@@ -15,7 +15,7 @@ class SpecificationsListAPIView(APIView):
         return Response(serializer.data, status=status.HTTP_200_OK)
 
 
-class SpecificationsDetailAPIView(APIView):
+class SpecificationDetailAPIView(APIView):
     serializer_class = SpecificationSerializer
 
     def get(self, request: Request, pk: str) -> Response:

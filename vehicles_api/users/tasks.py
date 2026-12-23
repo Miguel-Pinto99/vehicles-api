@@ -5,5 +5,5 @@ from .models import User
 
 @shared_task()
 def get_users_count():
-    """A pointless Celery task to demonstrate usage."""
+    """Count the users. A sample task that shows Celery is set up."""
     return User.objects.count()

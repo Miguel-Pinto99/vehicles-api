@@ -8,7 +8,7 @@ from rest_framework.views import APIView
 from vehicles_api.specifications.persistence import update_specifications
 
 from .models import Vehicle
-from .serializer import VehicleSerializer
+from .serializers import VehicleSerializer
 
 
 class VehicleListAPIView(APIView):
